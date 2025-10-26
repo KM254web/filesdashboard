@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backend Log — Customs Files & Revenues</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font-family:Segoe UI,Roboto,Arial;margin:0;background:#f4f6f8}
+header{background:#003366;color:#fff;padding:14px;text-align:center;font-size:1.3rem}
+section{max-width:1200px;margin:20px auto;background:#fff;padding:18px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left}
+th{background:#f0f4ff;position:sticky;top:0}
+button{background:#003366;color:#fff;border:none;padding:8px 12px;border-radius:6px;margin:6px;cursor:pointer}
+button:hover{background:#0055aa}
+#reportModal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:999}
+#reportModal .content{background:#fff;margin:5% auto;padding:20px;border-radius:10px;max-width:800px}
+.close{float:right;font-size:20px;cursor:pointer}
+</style>
+</head>
+<body>
+<header>Backend Log — Customs File Allocations & Extra Revenues</header>
+
+<!-- Files Received Section -->
+<section>
+<h2>📁 Files Received</h2>
+<div>
+  <button onclick="downloadFilesCSV()">💾 Download Files CSV</button>
+  <button onclick="window.print()">🖨️ Print Page</button>
+</div>
+<table id="fileTable">
+<thead><tr><th>#</th><th>Waybill</th><th>Entry No</th><th>Time Received</th><th>Officer</th><th>Remarks</th><th>HOO Remarks</th></tr></thead>
+<tbody></tbody>
+</table>
+</section>
+
+<!-- Extra Revenues Section -->
+<section>
+<h2>💰 Extra Revenues Collected</h2>
+<div>
+  <button onclick="generateReport()">📊 Generate Monthly Report</button>
+  <button onclick="downloadRevenueCSV()">💾 Download Revenue CSV</button>
+  <button onclick="window.print()">🖨️ Print Page</button>
+</div>
+<table id="revTable">
+<thead>
+<tr><th>#</th><th>Entry No</th><th>Date</th><th>E-slip No</th><th>Officer</th><th>Extra Taxes (Ksh)</th><th>Fines (Ksh)</th><th>Penalties (Ksh)</th></tr>
+</thead>
+<tbody></tbody>
+</table>
+</section>
+
+<!-- Report Modal -->
+<div id="reportModal">
+  <div class="content">
+    <span class="close" onclick="closeReport()">&times;</span>
+    <h2>📅 Monthly Revenue Summary</h2>
+    <p>Totals by officer for all extra revenues collected.</p>
+    <table id="summaryTable">
+      <thead><tr><th>Officer</th><th>Extra Taxes (Ksh)</th><th>Fines (Ksh)</th><th>Penalties (Ksh)</th><th>Total (Ksh)</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const FILE_KEY='kra_customs_files_v1';
+const REVENUE_KEY='kra_extra_revenue_v1';
+
+// Load file allocations
+function loadFiles(){
+  const files=JSON.parse(localStorage.getItem(FILE_KEY)||'[]');
+  const tbody=document.querySelector('#fileTable tbody');
+  tbody.innerHTML='';
+  files.forEach((f,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${i+1}</td><td>${f.waybill||''}</td><td>${f.entryNo||''}</td><td>${f.time||''}</td><td>${f.officer||''}</td><td>${f.remarks||''}</td><td>${f.hooremarks||``}`;
+    tbody.appendChild(tr);
+  });
+}
+
+// Load revenue table
+function loadRevenue(){
+  const revs=JSON.parse(localStorage.getItem(REVENUE_KEY)||'[]');
+  const tbody=document.querySelector('#revTable tbody');
+  tbody.innerHTML='';
+  revs.forEach((r,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${i+1}</td><td>${r.entryNo}</td><td>${r.date}</td><td>${r.eslip||''}</td><td>${r.officer}</td><td>${r.taxes}</td><td>${r.fines}</td><td>${r.penalties}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// Generate Monthly Summary
+function generateReport(){
+  const revs=JSON.parse(localStorage.getItem(REVENUE_KEY)||'[]');
+  const summary={};
+  revs.forEach(r=>{
+    if(!r.officer)return;
+    if(!summary[r.officer])summary[r.officer]={taxes:0,fines:0,penalties:0};
+    summary[r.officer].taxes+=+r.taxes||0;
+    summary[r.officer].fines+=+r.fines||0;
+    summary[r.officer].penalties+=+r.penalties||0;
+  });
+  const tbody=document.querySelector('#summaryTable tbody');
+  tbody.innerHTML='';
+  Object.entries(summary).forEach(([officer,vals])=>{
+    const total=vals.taxes+vals.fines+vals.penalties;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${officer}</td><td>${vals.taxes.toLocaleString()}</td><td>${vals.fines.toLocaleString()}</td><td>${vals.penalties.toLocaleString()}</td><td><b>${total.toLocaleString()}</b></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('reportModal').style.display='block';
+}
+function closeReport(){document.getElementById('reportModal').style.display='none';}
+
+// --- CSV DOWNLOADS ---
+function downloadFilesCSV(){
+  const files=JSON.parse(localStorage.getItem(FILE_KEY)||'[]');
+  if(!files.length){alert("No file data to export.");return;}
+  let csv="Waybill,Entry No,Time Received,Officer,Remarks,HOO Remarks\n";
+  files.forEach(f=>{
+    csv+=`${f.waybill||''},${f.entryNo||''},${f.time||''},${f.officer||''},${f.remarks||''},${f.hooremarks||''}\n`;
+  });
+  const blob=new Blob([csv],{type:"text/csv"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download="files_received.csv";a.click();
+  URL.revokeObjectURL(url);
+}
+
+function downloadRevenueCSV(){
+  const revs=JSON.parse(localStorage.getItem(REVENUE_KEY)||'[]');
+  if(!revs.length){alert("No revenue data to export.");return;}
+  let csv="Entry No,Date,E-slip No,Officer,Extra Taxes,Fines,Penalties\n";
+  revs.forEach(r=>{
+    csv+=`${r.entryNo},${r.date},${r.eslip||''},${r.officer},${r.taxes},${r.fines},${r.penalties}\n`;
+  });
+  const blob=new Blob([csv],{type:"text/csv"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download="extra_revenues.csv";a.click();
+  URL.revokeObjectURL(url);
+}
+
+window.onload=()=>{loadFiles();loadRevenue();}
+</script>
+</body>
+</html>

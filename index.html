@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Customs File Allocation — Clerk Dashboard</title>
+<style>
+  :root{--nav:#003366;--accent:#28a745;--muted:#f0f4ff}
+  body{font-family:Segoe UI,Roboto,Arial;margin:0;background:#f4f6f8;color:#111}
+  header{background:var(--nav);color:#fff;padding:14px;text-align:center;font-size:1.2rem}
+  .wrap{max-width:1200px;margin:18px auto;padding:18px;background:#fff;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tab-btn{padding:8px 12px;border-radius:6px;border:none;background:#ddd;cursor:pointer}
+  .tab-btn.active{background:var(--nav);color:#fff}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  button{background:var(--nav);color:#fff;border:none;padding:8px 10px;border-radius:6px;cursor:pointer}
+  button.secondary{background:#0077cc}
+  button.warn{background:#cc0000}
+  .grid-wrap{overflow:auto;border:1px solid #ddd;border-radius:6px;max-height:430px}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left}
+  th{background:var(--muted);position:sticky;top:0;z-index:2}
+  input[type="text"],input[type="time"],input[type="number"],select,input[type="date"]{padding:6px;border:1px solid #ccc;border-radius:4px;width:100%;box-sizing:border-box}
+  input.hooremarks{min-width:100px !important}
+  .summary{margin-top:12px;background:#f0f8ff;padding:10px;border-radius:6px}
+  .toggle-grid{display:flex;flex-wrap:wrap;gap:8px}
+  .toggle{padding:8px 12px;border-radius:8px;border:1px solid #bbb;cursor:pointer;background:#eee;min-width:120px;text-align:center;font-weight:600}
+  .toggle.present{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .small{font-size:12px;color:#555}
+  .manual-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .modal{display:none;position:fixed;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,.45);align-items:center;justify-content:center;z-index:95}
+  .modal .panel{background:#fff;padding:16px;border-radius:8px;max-width:760px;width:92%;box-shadow:0 8px 30px rgba(0,0,0,.2)}
+  .close-x{float:right;cursor:pointer;font-size:20px;color:#333}
+  .bar{height:10px;background:var(--nav);border-radius:6px}
+  .flex{display:flex;gap:8px;align-items:center}
+  .muted-card{background:#fafafa;padding:8px;border-radius:6px;border:1px solid #eee}
+</style>
+</head>
+<body>
+<header>Customs File Allocation — Clerk Dashboard</header>
+
+<div class="wrap">
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" id="tabFilesBtn">Files</button>
+    <button class="tab-btn" id="tabRevenueBtn">Revenues</button>
+    <div style="margin-left:auto" class="small">Rows per sheet: <strong>350</strong></div>
+  </div>
+
+  <!-- COMMON CONTROLS -->
+  <div class="controls">
+    <button id="saveAllBtn">Save All (sheet → storage)</button>
+    <button class="secondary" id="openBackendBtn">Open Backend Log</button>
+    <button class="warn" id="resetBtn">Reset Data</button>
+    <div style="margin-left:auto" class="small">Tip: Save before opening backend</div>
+  </div>
+
+  <!-- FILES TAB -->
+  <div id="tabFiles" style="display:block">
+    <h2>Receive Files (Spreadsheet)</h2>
+    <div class="small" style="margin-bottom:6px">Fill the sheet with Waybill, Entry No, Time, Officer. Save when done.</div>
+
+    <div class="grid-wrap" id="sheetWrap">
+      <table id="sheetTable">
+        <thead>
+          <tr>
+            <th>#</th><th>Waybill</th><th>Entry No</th><th>Time</th><th>Officer</th><th>Remarks</th><th>HOO Remarks</th>
+          </tr>
+        </thead>
+        <tbody id="sheetBody"></tbody>
+      </table>
+    </div>
+
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button id="saveSheetBtn">💾 Save Sheet</button>
+      <button id="balanceBtn">⚖️ Balance Files (smart)</button>
+      <button id="applyManualBtn" class="secondary">Apply Manual Counts to Sheet</button>
+      <button id="openBalanceSummary" style="display:none">View Last Balance Summary</button>
+    </div>
+
+    <div class="summary" style="margin-top:12px">
+      <h3>Officer Management & Summary</h3>
+      <div class="manual-grid" style="margin-bottom:8px">
+        <!-- Manual counts inputs -->
+        <div><label class="small">7847</label><input type="number" id="off7847" min="0" value="0"></div>
+        <div><label class="small">12319</label><input type="number" id="off12319" min="0" value="0"></div>
+        <div><label class="small">13430</label><input type="number" id="off13430" min="0" value="0"></div>
+        <div><label class="small">13471</label><input type="number" id="off13471" min="0" value="0"></div>
+        <div><label class="small">7997</label><input type="number" id="off7997" min="0" value="0"></div>
+        <div><label class="small">7837</label><input type="number" id="off7837" min="0" value="0"></div>
+        <div><label class="small">8614</label><input type="number" id="off8614" min="0" value="0"></div>
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center">
+        <div>
+          <label class="small">Total Unallocated / Extra Files</label><br>
+          <input type="number" id="extraFiles" min="0" value="0" style="width:160px">
+        </div>
+
+        <div style="margin-left:16px">
+          <label class="small">Present Officers (toggle)</label>
+          <div class="toggle-grid" id="presentGrid"></div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px">
+        <h4 class="small">Officer Summary</h4>
+        <div id="summaryList" class="flex" style="flex-wrap:wrap;gap:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REVENUES TAB -->
+  <div id="tabRevenue" style="display:none">
+    <h2>Extra Revenues (Taxes, Fines, Penalties)</h2>
+    <div class="controls">
+      <div class="flex">
+        <button id="addRevenueRowBtn">➕ Add Row</button>
+        <button id="saveRevenueBtn">💾 Save Revenues</button>
+        <button id="openLeaderboardBtn" class="secondary">📊 View Leaderboard</button>
+      </div>
+      <div style="margin-left:auto" class="flex">
+        <label class="small" style="margin-right:6px">Shared Monthly Target (Ksh):</label>
+        <input type="number" id="sharedTarget" style="width:160px" value="100000">
+        <button id="saveTargetBtn" class="secondary" style="margin-left:8px">Save Target</button>
+      </div>
+    </div>
+
+    <div class="grid-wrap" style="max-height:380px">
+      <table id="revenueTable">
+        <thead>
+          <tr>
+            <th>#</th><th>Entry No</th><th>Date</th><th>E-slip No</th><th>Officer</th>
+            <th>Extra Taxes (Ksh)</th><th>Fines (Ksh)</th><th>Penalties (Ksh)</th>
+          </tr>
+        </thead>
+        <tbody id="revenueBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- Balance Summary Modal -->
+<div id="balanceModal" class="modal">
+  <div class="panel">
+    <span class="close-x" onclick="closeBalanceModal()">&times;</span>
+    <h3>Smart Balance Summary</h3>
+    <table style="width:100%;margin-top:8px">
+      <thead><tr><th>Officer</th><th>Before</th><th>After</th><th>Extra Given</th></tr></thead>
+      <tbody id="balanceSummaryBody"></tbody>
+    </table>
+    <div style="text-align:right;margin-top:10px"><button onclick="closeBalanceModal()">OK</button></div>
+  </div>
+</div>
+
+<!-- Leaderboard Modal (shared target) -->
+<div id="leaderboardModal" class="modal">
+  <div class="panel">
+    <span class="close-x" onclick="closeLeaderboardModal()">&times;</span>
+    <h3>Monthly Leaderboard — Shared Target</h3>
+    <p class="small">Target applies to all officers (monthly). Totals come from saved revenue entries.</p>
+    <table style="width:100%;margin-top:8px">
+      <thead><tr><th>Officer</th><th>Total Collected (Ksh)</th><th>Target (Ksh)</th><th>% Achieved</th></tr></thead>
+      <tbody id="leaderboardBody"></tbody>
+    </table>
+    <div style="text-align:right;margin-top:10px"><button onclick="closeLeaderboardModal()">Close</button></div>
+  </div>
+</div>
+
+<script>
+/* -------------------------
+   Keys & config
+   -------------------------*/
+const FILE_KEY = 'kra_customs_files_v1';
+const REVENUE_KEY = 'kra_extra_revenue_v1';
+const TARGET_KEY = 'kra_shared_monthly_target_v1';
+const OFFICERS = ['7847','12319','13430','13471','7997','7837','8614'];
+const ROWS = 350;
+
+/* -------------------------
+   UI refs
+   -------------------------*/
+const sheetBody = document.getElementById('sheetBody');
+const saveSheetBtn = document.getElementById('saveSheetBtn');
+const saveAllBtn = document.getElementById('saveAllBtn');
+const openBackendBtn = document.getElementById('openBackendBtn');
+const resetBtnEl = document.getElementById('resetBtn');
+const balanceBtnEl = document.getElementById('balanceBtn');
+const balanceModal = document.getElementById('balanceModal');
+const balanceSummaryBody = document.getElementById('balanceSummaryBody');
+const presentGrid = document.getElementById('presentGrid');
+const summaryList = document.getElementById('summaryList');
+const extraFilesInput = document.getElementById('extraFiles');
+const applyManualBtn = document.getElementById('applyManualBtn');
+const saveAllButton = document.getElementById('saveAllBtn');
+
+const revenueBody = document.getElementById('revenueBody');
+const addRevenueRowBtn = document.getElementById('addRevenueRowBtn');
+const saveRevenueBtn = document.getElementById('saveRevenueBtn');
+const leaderboardModal = document.getElementById('leaderboardModal');
+const leaderboardBody = document.getElementById('leaderboardBody');
+const openLeaderboardBtn = document.getElementById('openLeaderboardBtn');
+const sharedTargetInput = document.getElementById('sharedTarget');
+const saveTargetBtn = document.getElementById('saveTargetBtn');
+
+/* -------------------------
+   State
+   -------------------------*/
+let files = [];        // saved file entries
+let manualTally = {};  // manual counts per officer (from inputs)
+let presentState = {}; // officer present/absent toggles
+let lastBalanceSummary = null;
+
+/* -------------------------
+   Build UI: sheet rows & toggles
+   -------------------------*/
+function buildBlankSheet(){
+  sheetBody.innerHTML = '';
+  for(let i=1;i<=ROWS;i++){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${i}</td>
+      <td><input class="waybill" data-row="${i}" type="text"></td>
+      <td><input class="entry" data-row="${i}" type="text"></td>
+      <td><input class="time" data-row="${i}" type="time"></td>
+      <td>
+        <select class="officer" data-row="${i}">
+          <option value=""></option>
+          ${OFFICERS.map(o=>`<option value="${o}">${o}</option>`).join('')}
+        </select>
+      </td>
+      <td><input class="remarks" data-row="${i}" type="text"></td>
+      <td><input class="hooremarks" data-row="${i}" type="text" style="min-width:120px"></td>
+    `;
+    sheetBody.appendChild(tr);
+  }
+}
+
+function buildPresentToggles(){
+  presentGrid.innerHTML = '';
+  OFFICERS.forEach(o=>{
+    presentState[o] = true; // default present
+    const btn = document.createElement('div');
+    btn.className = 'toggle present';
+    btn.dataset.officer = o;
+    btn.textContent = `${o} ✅ (0)`;
+    btn.addEventListener('click', ()=>{
+      presentState[o] = !presentState[o];
+      updateAllSummaries();
+    });
+    presentGrid.appendChild(btn);
+  });
+}
+
+/* -------------------------
+   Load / Save sheet (files)
+   -------------------------*/
+function loadFilesFromStorage(){
+  const raw = localStorage.getItem(FILE_KEY);
+  files = [];
+  if(raw){ try{ files = JSON.parse(raw) || []; } catch(e){ files = []; } }
+  buildBlankSheet();
+  files.slice(0,ROWS).forEach((f,idx)=>{
+    const row=idx+1;
+    document.querySelector(`input.waybill[data-row="${row}"]`).value = f.waybill||'';
+    document.querySelector(`input.entry[data-row="${row}"]`).value = f.entryNo||'';
+    document.querySelector(`input.time[data-row="${row}"]`).value = f.time||'';
+    document.querySelector(`select.officer[data-row="${row}"]`).value = f.officer||'';
+    document.querySelector(`input.remarks[data-row="${row}"]`).value = f.remarks||'';
+    document.querySelector(`input.hooremarks[data-row="${row}"]`).value = f.hooremarks||'';
+  });
+  updateAllSummaries();
+}
+
+function readSheetToFiles(){
+  const arr=[];
+  for(let i=1;i<=ROWS;i++){
+    const w = document.querySelector(`input.waybill[data-row="${i}"]`).value.trim();
+    const e = document.querySelector(`input.entry[data-row="${i}"]`).value.trim();
+    const t = document.querySelector(`input.time[data-row="${i}"]`).value;
+    const o = document.querySelector(`select.officer[data-row="${i}"]`).value;
+    const r = document.querySelector(`input.remarks[data-row="${i}"]`).value.trim();
+    const h = document.querySelector(`input.hooremarks[data-row="${i}"]`).value.trim();
+    if(w||e||o||r||h){
+      arr.push({waybill:w,entryNo:e,time:t,officer:o,remarks:r,hooremarks:h});
+    }
+  }
+  files = arr;
+  return arr;
+}
+
+function saveSheetToStorage(){
+  readSheetToFiles();
+  localStorage.setItem(FILE_KEY, JSON.stringify(files));
+  alert('Sheet saved to local storage.');
+  updateAllSummaries();
+}
+
+/* -------------------------
+   Manual tally summary
+   -------------------------*/
+function readManualTally(){
+  const obj = {};
+  OFFICERS.forEach(o=>{
+    const val = parseInt(document.getElementById('off'+o).value) || 0;
+    obj[o] = val;
+  });
+  manualTally = obj;
+  return obj;
+}
+
+/* -------------------------
+   Update summary display and toggle counts
+   -------------------------*/
+function computeTotals(){
+  const tally = {};
+  OFFICERS.forEach(o => tally[o]=0);
+  // count saved files
+  files.forEach(f => { if(f.officer && tally.hasOwnProperty(f.officer)) tally[f.officer]++; });
+  // add manual tally if present
+  const manual = readManualTally();
+  OFFICERS.forEach(o => { tally[o] += manual[o] || 0; });
+  return tally;
+}
+
+function updateAllSummaries(){
+  const tally = computeTotals();
+  // update toggle labels
+  presentGrid.querySelectorAll('.toggle').forEach(btn=>{
+    const o = btn.dataset.officer;
+    const present = presentState[o];
+    btn.className = 'toggle ' + (present ? 'present' : 'absent');
+    btn.textContent = `${o}${present ? ' ✅' : ' ❌'} (${tally[o]})`;
+  });
+  // update summary list
+  summaryList.innerHTML = '';
+  OFFICERS.forEach(o=>{
+    const el = document.createElement('div');
+    el.className = 'muted-card';
+    el.textContent = `Officer ${o}: ${tally[o]} file(s)`;
+    summaryList.appendChild(el);
+  });
+}
+
+/* -------------------------
+   Smart balancing (fair totals)
+   -------------------------*/
+function smartBalance(){
+  const before = {};
+  OFFICERS.forEach(o=> before[o] = parseInt(document.getElementById('off'+o).value) || 0);
+  let extra = parseInt(extraFilesInput.value) || 0;
+  const present = OFFICERS.filter(o => presentState[o]);
+  if(present.length === 0) return alert('Mark at least one officer as present.');
+  const working = present.map(o => ({officer:o, count: before[o]}));
+  while(extra > 0){
+    working.sort((a,b) => a.count - b.count || a.officer.localeCompare(b.officer));
+    working[0].count++;
+    extra--;
+  }
+  // write results back to manual inputs (these represent desired totals)
+  working.forEach(w => { document.getElementById('off'+w.officer).value = w.count; });
+  // Build summary modal data
+  const after = {};
+  OFFICERS.forEach(o => after[o] = parseInt(document.getElementById('off'+o).value) || 0);
+  // populate modal
+  balanceSummaryBody.innerHTML = '';
+  working.forEach(w=>{
+    const diff = after[w.officer] - before[w.officer];
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${w.officer}</td><td>${before[w.officer]}</td><td>${after[w.officer]}</td><td style="color:${diff>0?'green':'#666'};font-weight:600">${diff>0?('+'+diff):diff}</td>`;
+    balanceSummaryBody.appendChild(tr);
+  });
+  lastBalanceSummary = working.map(w=>({officer:w.officer,before:before[w.officer],after:after[w.officer]}));
+  // show modal
+  balanceModal.style.display = 'flex';
+  updateAllSummaries();
+}
+
+/* -------------------------
+   Apply manual counts -> create placeholder rows in sheet
+   -------------------------*/
+function applyManualCountsToSheet(){
+  const present = OFFICERS.filter(o => presentState[o]);
+  if(present.length === 0) return alert('Select at least one present officer.');
+  // compute existing counts from saved files
+  const existing = {};
+  OFFICERS.forEach(o=> existing[o]=0);
+  files.forEach(f => { if(f.officer && existing.hasOwnProperty(f.officer)) existing[f.officer]++; });
+  const desired = {};
+  OFFICERS.forEach(o => desired[o] = parseInt(document.getElementById('off'+o).value) || 0);
+  let added = 0;
+  // append placeholders to files array for present officers where needed
+  present.forEach(o=>{
+    const need = desired[o] - existing[o];
+    for(let i=0;i<need;i++){
+      files.push({waybill:`MANUAL-${o}-${Date.now()}-${i}`, entryNo:'', time:'', officer:o, remarks:'manual', hooremarks:''});
+      added++;
+    }
+  });
+  if(added>0){
+    localStorage.setItem(FILE_KEY, JSON.stringify(files));
+    loadFilesFromStorage();
+    alert(`Added ${added} placeholder row(s) to sheet for selected present officers.`);
+  } else {
+    alert('No placeholders needed (manual counts ≤ existing).');
+  }
+}
+
+/* -------------------------
+   Reset (clear)
+   -------------------------*/
+function resetAllData(){
+  if(!confirm('Reset all stored data? This clears files and revenues.')) return;
+  localStorage.removeItem(FILE_KEY);
+  localStorage.removeItem(REVENUE_KEY);
+  // reset UI
+  buildBlankSheet();
+  revenueBody.innerHTML = '';
+  OFFICERS.forEach(o => document.getElementById('off'+o).value = 0);
+  extraFilesInput.value = 0;
+  updateAllSummaries();
+  alert('All data cleared locally.');
+}
+
+/* -------------------------
+   Revenue table functions
+   -------------------------*/
+function buildRevenueTableFromStorage(){
+  revenueBody.innerHTML = '';
+  const raw = localStorage.getItem(REVENUE_KEY);
+  let revs = [];
+  if(raw){ try { revs = JSON.parse(raw) || []; } catch{} }
+  revs.forEach((r,idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${idx+1}</td>
+      <td><input type="text" value="${r.entryNo||''}"></td>
+      <td><input type="date" value="${r.date||''}"></td>
+      <td><input type="text" value="${r.eslip||''}"></td>
+      <td><input type="text" value="${r.officer||''}"></td>
+      <td><input type="number" value="${r.taxes||0}"></td>
+      <td><input type="number" value="${r.fines||0}"></td>
+      <td><input type="number" value="${r.penalties||0}"></td>
+    `;
+    revenueBody.appendChild(tr);
+  });
+}
+
+function addRevenueRow(){
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>+new</td>
+    <td><input type="text"></td>
+    <td><input type="date"></td>
+    <td><input type="text"></td>
+    <td><input type="text"></td>
+    <td><input type="number" value="0"></td>
+    <td><input type="number" value="0"></td>
+    <td><input type="number" value="0"></td>
+  `;
+  revenueBody.appendChild(tr);
+}
+
+function saveRevenueToStorage(){
+  const rows = revenueBody.querySelectorAll('tr');
+  const arr = [];
+  rows.forEach(r=>{
+    const cells = r.querySelectorAll('input');
+    if(!cells) return;
+    const entryNo = (cells[0] && cells[0].value.trim()) || '';
+    const date = (cells[1] && cells[1].value) || '';
+    const eslip = (cells[2] && cells[2].value.trim()) || '';
+    const officer = (cells[3] && cells[3].value.trim()) || '';
+    const taxes = Number(cells[4] && cells[4].value) || 0;
+    const fines = Number(cells[5] && cells[5].value) || 0;
+    const penalties = Number(cells[6] && cells[6].value) || 0;
+    // only save rows with an entryNo or officer or some amounts
+    if(entryNo || officer || taxes || fines || penalties || eslip || date){
+      arr.push({entryNo, date, eslip, officer, taxes, fines, penalties});
+    }
+  });
+  localStorage.setItem(REVENUE_KEY, JSON.stringify(arr));
+  alert('Revenue entries saved.');
+}
+
+/* -------------------------
+   Leaderboard (shared monthly target)
+   -------------------------*/
+function openLeaderboard(){
+  leaderboardBody.innerHTML = '';
+  const revsRaw = localStorage.getItem(REVENUE_KEY);
+  let revs = [];
+  if(revsRaw){ try{ revs = JSON.parse(revsRaw) || []; } catch{} }
+  const totals = {};
+  OFFICERS.forEach(o=> totals[o] = 0);
+  revs.forEach(r => {
+    if(!r.officer) return;
+    totals[r.officer] = (totals[r.officer] || 0) + (Number(r.taxes)||0) + (Number(r.fines)||0) + (Number(r.penalties)||0);
+  });
+  const savedTarget = Number(localStorage.getItem(TARGET_KEY) || sharedTargetInput.value || 0);
+  sharedTargetInput.value = savedTarget;
+  OFFICERS.forEach(o=>{
+    const total = totals[o] || 0;
+    const pct = savedTarget > 0 ? ((total / savedTarget) * 100).toFixed(1) : '0.0';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${o}</td><td>${total.toLocaleString()}</td><td>${savedTarget.toLocaleString()}</td><td><div class="bar" style="width:${Math.min(100,pct)}%"></div> ${pct}%</td>`;
+    leaderboardBody.appendChild(tr);
+  });
+  leaderboardModal.style.display = 'flex';
+}
+
+function closeLeaderboardModal(){ leaderboardModal.style.display = 'none'; }
+
+function saveSharedTarget(){
+  const val = Number(sharedTargetInput.value) || 0;
+  localStorage.setItem(TARGET_KEY, String(val));
+  alert('Shared monthly target saved.');
+}
+
+/* -------------------------
+   Tab navigation
+   -------------------------*/
+document.getElementById('tabFilesBtn').addEventListener('click', ()=>{
+  document.getElementById('tabFiles').style.display = 'block';
+  document.getElementById('tabRevenue').style.display = 'none';
+  document.getElementById('tabFilesBtn').classList.add('active');
+  document.getElementById('tabRevenueBtn').classList.remove('active');
+});
+document.getElementById('tabRevenueBtn').addEventListener('click', ()=>{
+  document.getElementById('tabFiles').style.display = 'none';
+  document.getElementById('tabRevenue').style.display = 'block';
+  document.getElementById('tabRevenueBtn').classList.add('active');
+  document.getElementById('tabFilesBtn').classList.remove('active');
+});
+
+/* -------------------------
+   Open backend, Save, Reset events
+   -------------------------*/
+openBackendBtn.addEventListener('click', ()=> window.open('backend.html','_blank'));
+saveSheetBtn.addEventListener('click', saveSheetToStorage);
+saveAllBtn.addEventListener('click', ()=>{ saveSheetToStorage(); saveRevenueToStorage(); saveSharedTarget(); });
+resetBtnEl.addEventListener('click', resetAllData);
+balanceBtnEl.addEventListener('click', smartBalance);
+applyManualBtn.addEventListener('click', applyManualCountsToSheet);
+addRevenueRowBtn.addEventListener('click', addRevenueRow);
+saveRevenueBtn.addEventListener('click', saveRevenueToStorage);
+openLeaderboardBtn.addEventListener('click', openLeaderboard);
+saveTargetBtn.addEventListener('click', saveSharedTarget);
+
+/* modal close by clicking outside */
+window.addEventListener('click', (e)=>{
+  if(e.target === balanceModal) closeBalanceModal();
+  if(e.target === leaderboardModal) closeLeaderboardModal();
+});
+
+/* -------------------------
+   Init: build UI and load data
+   -------------------------*/
+function init(){
+  buildBlankSheet();
+  buildPresentToggles();
+  // build manual input IDs are expected offXXXX
+  OFFICERS.forEach(o=>{
+    // ensure manual inputs exist with ids off{o}
+    // They were added in HTML, but in case we need defaults:
+    const el = document.getElementById('off'+o);
+    if(!el){
+      // shouldn't happen as inputs are in HTML
+    }
+  });
+  // load saved sheet and revenue
+  loadFilesFromStorage();
+  buildRevenueTableFromStorage();
+  // load saved shared target
+  const savedTarget = localStorage.getItem(TARGET_KEY);
+  if(savedTarget) sharedTargetInput.value = savedTarget;
+  updateAllSummaries();
+}
+
+function closeBalanceModal(){ balanceModal.style.display = 'none'; }
+
+init();
+</script>
+</body>
+</html>
